@@ -8,7 +8,7 @@ Tested on the **1 GiB board without the expansion board**. Other RAM sizes are u
 
 ## Quick start
 
-Use an `aarch64-linux` machine or a configured ARM64 remote builder. The first build includes a patched kernel; a faster ARM64 machine is preferable to building on the board itself.
+Use Nix with flakes enabled on `aarch64-linux`. The first build includes a patched kernel; a faster ARM64 machine is preferable to building on the board itself. From another architecture with a configured ARM64 builder, use `nix build .#packages.aarch64-linux.sdImage` instead of the shorthand below.
 
 ```sh
 git clone https://github.com/invaliddayta/nixos-orangepi-zero2w.git
@@ -18,9 +18,15 @@ nix build .#sdImage
 
 **Flashing erases the target disk.** Use `lsblk` to identify the card, unmount any mounted partitions, and replace `CHANGE_ME` with its whole-disk identifier, not a partition.
 
-```sh
+```bash
 lsblk -o NAME,SIZE,MODEL,MOUNTPOINTS
-sudo dd if=result/sd-image/*.img of=/dev/disk/by-id/CHANGE_ME bs=16M conv=fsync status=progress
+target=/dev/disk/by-id/CHANGE_ME
+images=(result/sd-image/*.img)
+if [[ -b $target && ${#images[@]} == 1 && -f ${images[0]} ]]; then
+  sudo dd if="${images[0]}" of="$target" bs=16M conv=nocreat,fsync status=progress
+else
+  echo 'Expected one SD image and an existing target block device' >&2
+fi
 ```
 
 Insert the card, connect a local console, and power on. Use a mini-HDMI display and USB1 keyboard, or UART0 at **115200 baud** with a **3.3 V** USB-to-TTL adapter.
@@ -42,7 +48,7 @@ Recorded tests and their limits are in [`HARDWARE.md`](HARDWARE.md). Wi-Fi traff
 ```nix
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/61b7c44c4073";
+    nixpkgs.url = "github:NixOS/nixpkgs/61b7c44c4073f0b827768aff0049561b5110ea5a";
     orangepi-zero2w.url = "github:invaliddayta/nixos-orangepi-zero2w";
     orangepi-zero2w.inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -85,7 +91,7 @@ Each build updates `result`. Before flashing, run `nix build .#sdImage` again so
 
 USB0 is device-capable and provides ECM Ethernet at `192.168.7.2/24`; configure the host as `192.168.7.1/24`. USB1 is host-only. If a C-to-C cable does not enumerate the gadget, try a USB-A-to-C data cable.
 
-The recovery gadget is enabled by default. To turn it off:
+The recovery gadget is enabled by default. The module tells NetworkManager to leave `usb0` to the gadget service while recovery is enabled. To turn it off:
 
 ```nix
 hardware.orangePiZero2W.recoveryNetwork.enable = false;
@@ -99,11 +105,22 @@ On the board:
 sudo orange-pi-zero2w-hardware-check
 ```
 
+The report runs all probes and exits 1 if any line says `FAIL`. A disconnected HDMI display counts as a failure even on a headless board. See [the test limits](HARDWARE.md#checking-hardware).
+
 ## Development
+
+Offline on Linux with Bash, GNU tools and ShellCheck (no board or Nix build needed):
+
+```sh
+shellcheck -s bash scripts/*.sh tests/*.sh
+bash tests/hardware-check.sh
+```
+
+On `aarch64-linux` with Nix:
 
 ```sh
 nix fmt
-nix flake check --all-systems --max-jobs 1 --cores 2
+nix flake check --no-update-lock-file --all-systems --max-jobs 1 --cores 2
 ```
 
 Checks cover board components, kernel configuration and USB gadget failure/cleanup/retry paths. They do not replace board tests. CI builds the full kernel and SD image only for version tags and manual runs.

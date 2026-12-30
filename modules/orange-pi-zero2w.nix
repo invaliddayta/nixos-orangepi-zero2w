@@ -32,6 +32,7 @@ let
     runtimeInputs = with pkgs; [
       alsa-utils
       coreutils
+      getconf
       gnugrep
       iproute2
       iw
@@ -84,6 +85,9 @@ in
     };
     hardware.firmware = [ pkgs.orangePiZero2W.uwe5622Firmware ];
     hardware.graphics.enable = true;
+
+    # The gadget service owns usb0's static address, including outside the example image.
+    networking.networkmanager.unmanaged = lib.mkIf cfg.recoveryNetwork.enable [ "interface-name:usb0" ];
 
     systemd.services.usb-gadget = lib.mkIf cfg.recoveryNetwork.enable {
       description = "USB ECM recovery network";

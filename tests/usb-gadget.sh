@@ -8,7 +8,10 @@ mkdir -p "$TMPDIR/sys/class/udc" "$TMPDIR/sys/class/net"
 modprobe() { return 0; }
 mountpoint() { return 0; }
 sleep() { return 0; }
-ip() { [ "${FAIL_IP:-0}" = 0 ]; }
+ip() {
+  printf '%s\n' "$*" >> "$TMPDIR/ip-calls"
+  [ "${FAIL_IP:-}" != "$1" ]
+}
 rmdir() {
   local entry
   if [ -e "$gadget/UDC" ]; then
@@ -50,16 +53,20 @@ bash cleanup
 test ! -e "$gadget"
 
 mkdir "$TMPDIR/sys/class/net/usb0"
-if FAIL_IP=1 bash start; then
-  echo "Startup ignored an IP configuration failure" >&2
-  exit 1
-fi
-bash cleanup
-test ! -e "$gadget"
+for operation in address link; do
+  if FAIL_IP=$operation bash start; then
+    echo "Startup ignored an ip $operation failure" >&2
+    exit 1
+  fi
+  bash cleanup
+  test ! -e "$gadget"
+done
 
 for _ in 1 2; do
   bash cleanup
+  : > "$TMPDIR/ip-calls"
   bash start
+  test "$(cat "$TMPDIR/ip-calls")" = $'address replace 192.168.7.2/24 dev usb0\nlink set usb0 up'
   test "$(cat "$gadget/UDC")" = test-udc
   test -L "$gadget/configs/c.1/ecm.usb0"
 done

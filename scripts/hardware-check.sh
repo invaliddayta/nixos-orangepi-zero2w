@@ -1,8 +1,13 @@
+# Keep parsing tool output predictable and finish the report after failures.
+export LC_ALL=C
+report_status=0
+
 pass() {
   printf 'PASS  %s\n' "$1"
 }
 
 fail() {
+  report_status=1
   printf 'FAIL  %s\n' "$1"
 }
 
@@ -30,7 +35,15 @@ else
   fail "cpufreq unavailable"
 fi
 
-if [ -e /sys/class/drm/card0-HDMI-A-1/status ] && [ "$(cat /sys/class/drm/card0-HDMI-A-1/status)" = connected ]; then
+# Panfrost and the display controller need not register in the same order.
+hdmi_connected=false
+for connector in /sys/class/drm/card*-HDMI-A-1/status; do
+  if [ -r "$connector" ] && [ "$(cat "$connector")" = connected ]; then
+    hdmi_connected=true
+    break
+  fi
+done
+if [ "$hdmi_connected" = true ]; then
   pass "mini-HDMI connected"
 else
   fail "mini-HDMI disconnected or unavailable"
@@ -42,9 +55,11 @@ else
   fail "Mali-G31 has no driver"
 fi
 
-if ! systemctl cat usb-gadget.service >/dev/null 2>&1; then
+gadget_state=$(systemctl show --property=LoadState --value usb-gadget.service)
+if [ "$gadget_state" = not-found ]; then
   info "USB0 ECM recovery network disabled"
-elif systemctl is-active --quiet usb-gadget.service && ip address show usb0 | grep -q '192\.168\.7\.2/24'; then
+elif [ "$gadget_state" = loaded ] && systemctl is-active --quiet usb-gadget.service &&
+  ip -4 address show dev usb0 | grep -E 'inet 192\.168\.7\.2/24([[:space:]]|$)' >/dev/null; then
   pass "USB0 ECM recovery network"
 else
   fail "USB0 ECM recovery network"
@@ -55,18 +70,18 @@ if systemctl is-active --quiet usb-host-rescan.service; then
 else
   fail "USB1 boot rescan did not complete"
 fi
-lsusb
+lsusb || fail "could not list USB devices"
 
-if iw dev | grep -q 'Interface '; then
+if wifi=$(iw dev) && grep -q 'Interface ' <<< "$wifi"; then
   pass "onboard Wi-Fi interface present"
-  iw dev
+  printf '%s\n' "$wifi"
 else
   fail "onboard Wi-Fi interface missing"
 fi
 
-if aplay -l | grep -q '^card '; then
+if cards=$(aplay -l) && grep -q '^card ' <<< "$cards"; then
   pass "ALSA sound card present"
-  aplay -l
+  printf '%s\n' "$cards"
 else
   fail "no ALSA sound card"
 fi
@@ -82,13 +97,12 @@ case $root_source in
 esac
 
 if [ -c /dev/mtd0 ]; then
-  pass "16 MiB SPI NOR present"
+  pass "SPI NOR device node present"
 else
   fail "SPI NOR unavailable"
 fi
 
-gpio_count=$(gpiodetect 2>/dev/null | wc -l)
-if [ "$gpio_count" -ge 2 ]; then
+if gpio_count=$(gpiodetect 2>/dev/null | wc -l) && [ "$gpio_count" -ge 2 ]; then
   pass "$gpio_count GPIO controllers"
 else
   fail "$gpio_count GPIO controllers"
@@ -106,9 +120,13 @@ else
   fail "$thermal_count thermal zones"
 fi
 
-if [ -z "$(systemctl --failed --no-legend)" ]; then
-  pass "no failed systemd units"
-else
+if ! failed_units=$(systemctl --failed --no-legend --no-pager); then
+  fail "could not query failed systemd units"
+elif [ -n "$failed_units" ]; then
   fail "failed systemd units"
-  systemctl --failed --no-legend
+  printf '%s\n' "$failed_units"
+else
+  pass "no failed systemd units"
 fi
+
+exit "$report_status"

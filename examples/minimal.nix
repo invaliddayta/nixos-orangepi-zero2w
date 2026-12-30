@@ -21,7 +21,6 @@
   networking.hostName = "orangepizero2w";
   networking.networkmanager = {
     enable = true;
-    unmanaged = [ "interface-name:usb0" ];
     wifi.powersave = false;
   };
 

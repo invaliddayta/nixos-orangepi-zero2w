@@ -1,7 +1,7 @@
 {
   description = "NixOS board support for the Orange Pi Zero 2W";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/61b7c44c4073";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/61b7c44c4073f0b827768aff0049561b5110ea5a";
   inputs.armbian-build = {
     url = "github:armbian/build/34e66c37211c70ef5cfad9c80dd76389720e19b7";
     flake = false;
@@ -51,7 +51,7 @@
                 ${config.boot.loader.generic-extlinux-compatible.populateCmd} -c ${config.system.build.toplevel} -d ./files/boot
               '';
               sdImage.postBuildCommands = ''
-                dd if=${pkgs.orangePiZero2W.uboot}/u-boot-sunxi-with-spl.bin of=$img bs=1024 seek=8 conv=notrunc
+                dd if=${pkgs.orangePiZero2W.uboot}/u-boot-sunxi-with-spl.bin of="$img" bs=1024 seek=8 conv=notrunc,nocreat
               '';
             }
           )
