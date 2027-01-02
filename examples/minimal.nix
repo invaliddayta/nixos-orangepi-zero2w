@@ -18,6 +18,8 @@
   swapDevices = [ ];
   zramSwap.enable = true;
 
+  hardware.orangePiZero2W.bluetooth.enable = true;
+
   networking.hostName = "orangepizero2w";
   networking.networkmanager = {
     enable = true;

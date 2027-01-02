@@ -1,0 +1,23 @@
+From: NixOS Orange Pi Zero 2W configuration
+Subject: arm64: dts: allwinner: orangepi-zero2w: Add UWE5622 address manager
+
+Describe the sunxi-addr node used by the UWE5622 Wi-Fi and Bluetooth
+drivers to derive stable MAC addresses from the SoC chip ID.
+
+---
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts b/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts
+@@ -88,6 +88,12 @@
+ 		keep-power-on;
+ 		status = "okay";
+ 	};
++
++	/* Stable UWE5622 Bluetooth and Wi-Fi addresses from the SoC SID, random if unavailable. */
++	addr_mgt: addr-mgt {
++		compatible = "allwinner,sunxi-addr_mgt";
++		status = "okay";
++	};
+ };
+ 
+ &codec {

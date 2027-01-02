@@ -57,6 +57,37 @@ let
     name = "armbian-${name}";
     patch = "${armbianBuild}/patch/kernel/archive/sunxi-7.1/patches.drm/${name}";
   }) h616DrmCodePatchNames;
+
+  armbianPatch = name: "${armbianBuild}/patch/kernel/archive/sunxi-7.1/patches.armbian/${name}.patch";
+  uwe5622BluetoothPatches = [
+    # The UWE5622 firmware rejects Park link mode and the default link policy.
+    {
+      name = "armbian-sprd-broken-park-link-quirk";
+      patch = armbianPatch "drv-bluetooth-hci-sprd-broken-park-link-quirk-v6.16-plus";
+    }
+    {
+      name = "armbian-bluetooth-ignore-def-link-policy-error";
+      patch = armbianPatch "drv-net-bluetooth-hci-ignore-def-link-policy-error";
+    }
+    # Stable Bluetooth and Wi-Fi addresses derived from the SoC SID.
+    {
+      name = "armbian-sunxi-sid-chipid-helpers";
+      patch = armbianPatch "drv-nvmem-sunxi-add-chipid-serial-helpers";
+    }
+    {
+      name = "armbian-sunxi-addr-mgt";
+      # The Makefile hunk's context includes modem-power, another Armbian-only driver.
+      patch = runCommand "sunxi-addr-mgt.patch" { } ''
+        sed -e 's/^@@ -77,3 +77,4 @@ obj-y\t\t\t\t+= keba\/$/@@ -76,2 +76,3 @@ obj-y\t\t\t\t+= keba\//' \
+          -e '/^ obj-\$(CONFIG_MODEM_POWER)\t+= modem-power\.o$/d' \
+          ${armbianPatch "drv-misc-sunxi-add-addr-mgt-driver-uwe5622"} > $out
+        if grep -q modem-power $out || ! grep -q '^@@ -76,2 +76,3 @@' $out; then
+          echo 'sunxi-addr Makefile hunk did not match' >&2
+          exit 1
+        fi
+      '';
+    }
+  ];
 in
 linux_7_1.override {
   autoModules = false;
@@ -87,10 +118,17 @@ linux_7_1.override {
         patch = ../../patches/cedrus-use-h616-variant.patch;
       }
     ]
+    ++ uwe5622BluetoothPatches
     ++ kernelPatches;
 
   structuredExtraConfig =
     (with lib.kernel; {
+      BT = module;
+      BT_BNEP = module;
+      BT_HCIUART = module;
+      BT_HCIUART_H4 = yes;
+      BT_HIDP = module;
+      BT_RFCOMM = module;
       DRM_SUN4I = yes;
       DRM_SUN8I_DW_HDMI = yes;
       DRM_SUN8I_MIXER = yes;
@@ -98,6 +136,8 @@ linux_7_1.override {
       IP_NF_MATCH_RPFILTER = module;
       NETFILTER_XT_MATCH_PKTTYPE = module;
       NF_TABLES = module;
+      # Built in so the chip ID is read before sunxi_addr probes.
+      NVMEM_SUNXI_SID = yes;
       NF_TABLES_INET = yes;
       NF_TABLES_IPV4 = yes;
       NF_TABLES_IPV6 = yes;
@@ -111,6 +151,8 @@ linux_7_1.override {
       SND_SUN4I_CODEC = module;
       SPARD_WLAN_SUPPORT = yes;
       SUN50I_H6_PRCM_PPU = yes;
+      SUNXI_ADDR_MGT = module;
+      TTY_OVERY_SDIO = module;
       UNISOC_WIFI_PS = yes;
       VIDEO_SUNXI = yes;
       VIDEO_SUNXI_CEDRUS = module;
