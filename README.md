@@ -39,7 +39,8 @@ Log in as `nixos` with password `nixos`, then change it with `passwd`. The image
 | --- | --- |
 | **Tested** | Boot, microSD, UART, CPU frequency scaling, thermal sensors, HDMI video, USB1 host, and Cedrus MPEG-2/H.264/H.265/VP8 decoding |
 | **Partly tested** | Panfrost detection, Wi-Fi scanning, USB0 recovery lifecycle, analog ALSA output, touch input, GPIO, header I2C/SPI, SPI NOR, CEC, and RTC |
-| **Not supported** | Bluetooth, HDMI audio, hardware video encoding, and expansion-board Ethernet/USB |
+| **Not yet tested on the board** | Bluetooth (opt-in) |
+| **Not supported** | HDMI audio, hardware video encoding, and expansion-board Ethernet/USB |
 
 Recorded tests and their limits are in [`HARDWARE.md`](HARDWARE.md). Wi-Fi traffic and GPU rendering are not verified there; the revised USB0 cleanup has mock tests but no recorded board retest.
 
@@ -83,6 +84,7 @@ The default package is the SD image (`nix build .#sdImage`). Build components on
 | `kernel` | `kernel`, `kernelPackages` |
 | `devicetree` | `deviceTree` |
 | `firmware` | `uwe5622Firmware` |
+| `hciattach` | `hciattachOpi` |
 | `uboot` | `uboot` |
 
 Each build updates `result`. Before flashing, run `nix build .#sdImage` again so it points to the image, not a component.
@@ -96,6 +98,16 @@ The recovery gadget is enabled by default. The module tells NetworkManager to le
 ```nix
 hardware.orangePiZero2W.recoveryNetwork.enable = false;
 ```
+
+## Bluetooth
+
+Bluetooth is off by default because it runs Orange Pi's prebuilt `hciattach_opi` binary. To enable it with BlueZ:
+
+```nix
+hardware.orangePiZero2W.bluetooth.enable = true;
+```
+
+The `uwe5622-bluetooth` service attaches the controller as `hci0` after Wi-Fi initialization. The Bluetooth address, and the Wi-Fi address on all configurations, is derived from the SoC chip ID, so it stays the same across reboots. The example SD image enables Bluetooth.
 
 ## Hardware check
 
@@ -131,4 +143,4 @@ Device-tree patches are built by `pkgs/devicetree`, so changing them does not re
 
 The kernel starts from nixpkgs' `linux_7_1` package and applies selected Armbian sunxi 7.1 patches. The UWE5622 driver and firmware come from Armbian's repositories, pinned by revision or hash. The board photo is also from [Armbian](https://www.armbian.com/orange-pi-zero-2w/).
 
-The repository's own Nix code, shell code, and documentation are MIT licensed. Patches and fetched upstream code or firmware keep their original licenses.
+The repository's own Nix code, shell code, and documentation are MIT licensed. Patches and fetched upstream code or firmware keep their original licenses. `hciattach_opi` is a prebuilt Orange Pi binary from the Armbian build repository; its license is not stated upstream.

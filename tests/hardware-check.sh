@@ -9,7 +9,7 @@ sed -e 's|/sys/|./sys/|g' -e 's|/proc/|./proc/|g' -e 's|/dev/mtd0|./dev/mtd0|g' 
 cd "$work"
 cpu=sys/devices/system/cpu/cpu0/cpufreq
 mkdir -p proc dev sys/firmware/devicetree/base "$cpu" sys/class/drm/card1-HDMI-A-1 \
-  sys/bus/platform/devices/1800000.gpu
+  sys/bus/platform/devices/1800000.gpu sys/class/bluetooth/hci0
 printf 'board\0' > sys/firmware/devicetree/base/model
 echo 12.34 > proc/uptime
 echo cpufreq-dt > "$cpu/scaling_driver"
@@ -53,8 +53,10 @@ run_report() (
 run_report > log
 grep -Fxq 'PASS  mini-HDMI connected' log
 grep -Fxq 'PASS  USB0 ECM recovery network' log
+grep -Fxq 'PASS  onboard Bluetooth controller hci0 present' log
 load_state=not-found run_report > log
 grep -Fxq 'INFO  USB0 ECM recovery network disabled' log
+grep -Fxq 'INFO  onboard Bluetooth disabled' log
 
 if address=192.168.7.20/24 run_report > log; then exit 1; fi
 grep -Fxq 'FAIL  USB0 ECM recovery network' log
@@ -64,6 +66,11 @@ grep -Fxq 'FAIL  could not query failed systemd units' log
 if units=failed run_report > log; then exit 1; fi
 grep -Fxq 'FAIL  failed systemd units' log
 grep -Fxq 'example.service failed' log
+
+rmdir sys/class/bluetooth/hci0
+if run_report > log; then exit 1; fi
+grep -Fxq 'FAIL  onboard Bluetooth controller missing' log
+mkdir sys/class/bluetooth/hci0
 
 echo disconnected > sys/class/drm/card1-HDMI-A-1/status
 if run_report > log; then exit 1; fi

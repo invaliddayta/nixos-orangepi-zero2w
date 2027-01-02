@@ -23,6 +23,10 @@ in
 
     uwe5622Firmware = final.callPackage ./pkgs/uwe5622-firmware { };
 
+    hciattachOpi = final.callPackage ./pkgs/hciattach-opi {
+      inherit armbianBuild;
+    };
+
     uboot = prev.ubootOrangePiZero3.override {
       defconfig = "orangepi_zero2w_defconfig";
     };

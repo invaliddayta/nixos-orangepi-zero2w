@@ -29,9 +29,12 @@ Board tests recorded on 2026-09-04 used nixpkgs revision `61b7c44c4073` and Linu
 - **CEC:** `/dev/cec0` exists, but no CEC device was connected.
 - **RTC:** the SoC RTC exists, but there is no battery-backed clock. Use network time.
 
+## Not yet tested on the board
+
+- **Bluetooth:** opt-in with `hardware.orangePiZero2W.bluetooth.enable`. Uses `sprdbt_tty`, the prebuilt `hciattach_opi`, Armbian's HCI quirks for this controller, and `sunxi-addr` for a stable address. No board test is recorded yet.
+
 ## Not supported
 
-- **Bluetooth:** needs `sprdbt_tty`, proprietary `hciattach_opi`, and an HCI initialization quirk.
 - **HDMI audio:** H618 AHUB/HDMI audio support is not part of the current patch set.
 - **Hardware video encoding:** Cedrus only exposes decoding formats on this board.
 - **Expansion-board Ethernet:** AC300 Ethernet needs additional device-tree, PHY, and stmmac work.

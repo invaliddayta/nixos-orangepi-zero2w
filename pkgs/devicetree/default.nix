@@ -15,6 +15,7 @@ let
       "${armbianBuild}/patch/kernel/archive/sunxi-7.1/patches.drm/0046-arm64-dts-allwinner-h616-Add-display-pipeline.patch"
       ../../patches/orangepi-zero2w-hdmi.patch
       ../../patches/orangepi-zero2w-wifi.patch
+      ../../patches/orangepi-zero2w-addr-mgt.patch
       "${armbianBuild}/patch/kernel/archive/sunxi-7.1/patches.armbian/arm64-dts-sun50i-h618-orangepi-zero2w-zero3-cpu-dvfs.dtsi.patch"
       "${armbianBuild}/patch/kernel/archive/sunxi-7.1/patches.armbian/arm64-dts-sun50i-h616-add-vpu-node.patch"
     ];

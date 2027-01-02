@@ -66,7 +66,12 @@
       nixosConfigurations.minimal = minimal;
 
       checks.${system} = {
-        inherit (self.packages.${system}) devicetree firmware uboot;
+        inherit (self.packages.${system})
+          devicetree
+          firmware
+          hciattach
+          uboot
+          ;
         hardware-report = minimal.config.system.build.orangePiZero2WHardwareCheck;
         kernel-config = pkgs.callPackage ./tests/kernel-config.nix {
           kernel = pkgs.orangePiZero2W.kernel;
@@ -82,6 +87,7 @@
         kernel = pkgs.orangePiZero2W.kernel;
         devicetree = pkgs.orangePiZero2W.deviceTree;
         firmware = pkgs.orangePiZero2W.uwe5622Firmware;
+        hciattach = pkgs.orangePiZero2W.hciattachOpi;
         uboot = pkgs.orangePiZero2W.uboot;
       };
     };

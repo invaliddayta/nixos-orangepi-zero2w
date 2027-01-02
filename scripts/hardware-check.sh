@@ -79,6 +79,18 @@ else
   fail "onboard Wi-Fi interface missing"
 fi
 
+bluetooth_state=$(systemctl show --property=LoadState --value uwe5622-bluetooth.service)
+if [ "$bluetooth_state" = not-found ]; then
+  info "onboard Bluetooth disabled"
+elif systemctl is-active --quiet uwe5622-bluetooth.service && [ -e /sys/class/bluetooth/hci0 ]; then
+  pass "onboard Bluetooth controller hci0 present"
+  if [ -r /sys/class/addr_mgt/addr_bt ]; then
+    info "Bluetooth address: $(cat /sys/class/addr_mgt/addr_bt)"
+  fi
+else
+  fail "onboard Bluetooth controller missing"
+fi
+
 if cards=$(aplay -l) && grep -q '^card ' <<< "$cards"; then
   pass "ALSA sound card present"
   printf '%s\n' "$cards"

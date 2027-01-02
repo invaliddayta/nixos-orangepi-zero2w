@@ -53,6 +53,8 @@ in
       default = true;
       description = "Whether to configure USB0 as a fixed ECM recovery network.";
     };
+
+    bluetooth.enable = lib.mkEnableOption "onboard UWE5622 Bluetooth, using BlueZ and Orange Pi's prebuilt hciattach_opi";
   };
 
   config = lib.mkIf cfg.enable {
@@ -211,11 +213,11 @@ in
         ExecStart = pkgs.writeShellScript "uwe5622-wifi-start" ''
           set -eu
 
+          # The driver and hciattach_opi use fixed /lib/firmware paths.
           mkdir -p /lib/firmware/uwe5622
-          ln -sfn ${pkgs.orangePiZero2W.uwe5622Firmware}/lib/firmware/uwe5622/wcnmodem.bin \
-            /lib/firmware/uwe5622/wcnmodem.bin
-          ln -sfn ${pkgs.orangePiZero2W.uwe5622Firmware}/lib/firmware/wifi_2355b001_1ant.ini \
-            /lib/firmware/wifi_2355b001_1ant.ini
+          for file in uwe5622/wcnmodem.bin wifi_2355b001_1ant.ini bt_configure_pskey.ini bt_configure_rf.ini; do
+            ln -sfn ${pkgs.orangePiZero2W.uwe5622Firmware}/lib/firmware/$file /lib/firmware/$file
+          done
 
           attempts=0
           sdio_device=
@@ -239,6 +241,44 @@ in
           done
           modprobe sprdwl_ng
         '';
+      };
+    };
+
+    hardware.bluetooth.enable = lib.mkIf cfg.bluetooth.enable true;
+
+    systemd.services.uwe5622-bluetooth = lib.mkIf cfg.bluetooth.enable {
+      description = "Attach onboard AW859A/UWE5622 Bluetooth";
+      wantedBy = [ "multi-user.target" ];
+      # The Wi-Fi service waits for the SDIO function and links the firmware.
+      requires = [ "uwe5622-wifi.service" ];
+      after = [ "uwe5622-wifi.service" ];
+      path = with pkgs; [
+        coreutils
+        kmod
+        util-linux
+      ];
+      serviceConfig = {
+        Type = "simple";
+        Restart = "on-failure";
+        RestartSec = 5;
+        ExecStartPre = pkgs.writeShellScript "uwe5622-bluetooth-prepare" ''
+          set -eu
+
+          # sunxi_addr provides /sys/class/addr_mgt/addr_bt, a stable address.
+          modprobe sunxi_addr
+          modprobe sprdbt_tty
+          attempts=0
+          until [ -c /dev/ttyBT0 ]; do
+            attempts=$((attempts + 1))
+            if [ "$attempts" -ge 50 ]; then
+              echo "UWE5622 Bluetooth TTY did not appear" >&2
+              exit 1
+            fi
+            sleep 0.1
+          done
+          rfkill unblock bluetooth
+        '';
+        ExecStart = "${lib.getExe pkgs.orangePiZero2W.hciattachOpi} -n -s 1500000 /dev/ttyBT0 sprd";
       };
     };
 
